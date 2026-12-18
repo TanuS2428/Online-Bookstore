@@ -213,3 +213,104 @@ An example error-rate expression, if the relevant metric labels are available:
 ---
 
 Best of Luck
+
+---
+
+# Implementation & Deployment Guide (Solution Summary)
+
+## Repository & Registry Links
+
+- **Student GitHub Repository:** https://github.com/TanuS2428/Online-Bookstore
+- **Original Instructor Repository:** https://github.com/atindeRR/SSED-ESE-Set-A
+- **Docker Hub — Backend Image:** https://hub.docker.com/r/tanusingh13/bookstore-backend (`tanusingh13/bookstore-backend:1.0.0`, `tanusingh13/bookstore-backend:latest`)
+- **Docker Hub — Frontend Image:** https://hub.docker.com/r/tanusingh13/bookstore-frontend (`tanusingh13/bookstore-frontend:1.0.0`, `tanusingh13/bookstore-frontend:latest`)
+
+## Architecture & Technologies Used
+
+- **Frontend:** React 18 + Vite 5, multi-stage Docker build (`node:20-alpine` -> `nginx:1.27-alpine`), Nginx reverse proxy (`/api/`, `/metrics`, `/health`).
+- **Backend:** Node.js 20 + Express + `pg` + `prom-client`, multi-stage Docker build running as non-root `node` user.
+- **Database:** PostgreSQL 16 (`postgres:16-alpine`) backed by a `1Gi` `PersistentVolumeClaim` (`postgres-pvc`).
+- **Orchestration:** Kubernetes (`bookstore` namespace for the application, `monitoring` namespace for observability) on Minikube (`v1.37.0`).
+- **Monitoring & Alerting:** Prometheus (`v2.55.1`), `kube-state-metrics` (`v2.13.0`), kubelet cAdvisor, and Grafana (`11.3.1`) with provisioned datasource, dashboard (`Online Bookstore Monitoring`), and Unified Alerting rule (`High HTTP 5xx Error Rate (>5% for 2m)`).
+
+## Prerequisites
+
+- Docker Desktop & Docker Compose
+- Minikube & `kubectl`
+- Node.js 20+ (optional for local non-container dev)
+
+## Installation & Execution Commands
+
+### 1. Build Docker Images
+```powershell
+docker build -t tanusingh13/bookstore-backend:1.0.0 ./backend
+docker build -t tanusingh13/bookstore-frontend:1.0.0 ./frontend
+```
+
+*(Optional local Docker Compose test: `docker compose up --build`)*
+
+### 2. Push Images (Optional / Registry)
+```powershell
+docker push tanusingh13/bookstore-backend:1.0.0
+docker push tanusingh13/bookstore-frontend:1.0.0
+```
+For local Minikube without pulling from a remote registry, load the images directly into Minikube containerd (`minikube image load ...`).
+
+### 3. Deploy Q1 (Bookstore) & Q2 (Monitoring Stack)
+```powershell
+powershell -ExecutionPolicy Bypass -File ./scripts/deploy.ps1
+```
+
+### 4. Verify Endpoints, Targets & Health
+```powershell
+powershell -ExecutionPolicy Bypass -File ./scripts/verify.ps1
+```
+
+### 5. Simulate Sustained HTTP 5xx Errors (Alert Verification)
+```powershell
+powershell -ExecutionPolicy Bypass -File ./scripts/simulate-5xx.ps1 -BaseUrl "http://127.0.0.1:18080" -DurationSeconds 170 -IntervalSeconds 3
+```
+
+## Service Endpoints & Access URLs
+
+> **Note:** On a local Minikube cluster (Windows Docker Desktop driver), services are reached locally via `kubectl port-forward` or Minikube NodePort (`minikube service ... --url`). The `127.0.0.1` URLs below are temporary local port-forward endpoints, not public internet URLs.
+
+| Service / Endpoint | Namespace | Kubernetes Service / Port | Exact Access Command | Local Port-Forward URL | Cluster-Internal / NodePort |
+|---|---|---|---|---|---|
+| **Bookstore Frontend UI** | `bookstore` | `svc/frontend` (`80:30830`) | `kubectl port-forward -n bookstore svc/frontend 18080:80` | `http://127.0.0.1:18080/` | NodePort `30830` / Ingress `bookstore-ingress` |
+| **Backend Health** | `bookstore` | `svc/backend` (`3000`) / Frontend proxy | `kubectl port-forward -n bookstore svc/backend 3000:3000` (or via `18080`) | `http://127.0.0.1:18080/health` or `http://127.0.0.1:3000/health` | `http://backend.bookstore.svc.cluster.local:3000/health` |
+| **Books API (`GET`/`POST`)** | `bookstore` | `svc/backend` (`3000`) / Frontend proxy | Same as above | `http://127.0.0.1:18080/api/books` or `http://127.0.0.1:3000/api/books` | `http://backend.bookstore.svc.cluster.local:3000/api/books` |
+| **Orders API (`POST`)** | `bookstore` | `svc/backend` (`3000`) / Frontend proxy | Same as above | `http://127.0.0.1:18080/api/orders` or `http://127.0.0.1:3000/api/orders` | `http://backend.bookstore.svc.cluster.local:3000/api/orders` |
+| **Backend Metrics** | `bookstore` | `svc/backend` (`3000`) / Frontend proxy | Same as above | `http://127.0.0.1:18080/metrics` or `http://127.0.0.1:3000/metrics` | `http://backend.bookstore.svc.cluster.local:3000/metrics` |
+| **PostgreSQL Database** | `bookstore` | `svc/postgres` (`5432`) | Internal ClusterIP only | N/A (internal only) | `postgres.bookstore.svc.cluster.local:5432` |
+| **Prometheus UI** | `monitoring` | `svc/prometheus` (`9090:30090`) | `kubectl port-forward -n monitoring svc/prometheus 19090:9090` | `http://127.0.0.1:19090` | NodePort `30090` |
+| **Prometheus Targets** | `monitoring` | `svc/prometheus` (`9090:30090`) | Same as above | `http://127.0.0.1:19090/targets` | NodePort `30090` |
+| **Prometheus Graph** | `monitoring` | `svc/prometheus` (`9090:30090`) | Same as above | `http://127.0.0.1:19090/graph` | NodePort `30090` |
+| **Grafana Home** | `monitoring` | `svc/grafana` (`3000:30300`) | `kubectl port-forward -n monitoring svc/grafana 13030:3000` | `http://127.0.0.1:13030` | NodePort `30300` |
+| **Grafana Dashboard** (`Online Bookstore Monitoring`) | `monitoring` | `svc/grafana` (`3000:30300`) | Same as above | `http://127.0.0.1:13030/d/online-bookstore-monitoring/online-bookstore-monitoring` | NodePort `30300` |
+| **Grafana Alerting Rules** | `monitoring` | `svc/grafana` (`3000:30300`) | Same as above | `http://127.0.0.1:13030/alerting/list` | NodePort `30300` |
+
+## PromQL Queries Verified
+
+1. **HTTP Request Rate:**
+   ```promql
+   sum(rate(http_requests_total[5m]))
+   ```
+2. **HTTP Requests Grouped by Status Code:**
+   ```promql
+   sum by (status_code) (http_requests_total)
+   ```
+3. **CPU Usage in `bookstore` Namespace:**
+   ```promql
+   sum(rate(container_cpu_usage_seconds_total{namespace="bookstore", container!="", container!="POD"}[5m]))
+   ```
+
+## Deliverables & Documentation Index
+
+- **Dockerfiles & Compose:** [backend/Dockerfile](backend/Dockerfile), [frontend/Dockerfile](frontend/Dockerfile), [docker-compose.yml](docker-compose.yml)
+- **Q1 Kubernetes Manifests:** [k8s/](k8s/)
+- **Q2 Monitoring Configs & Manifests:** [prometheus/prometheus.yml](prometheus/prometheus.yml), [grafana/](grafana/), [k8s/monitoring/](k8s/monitoring/)
+- **Automation Scripts:** [scripts/](scripts/)
+- **Reports & Viva Notes:** [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md), [TEST_REPORT.md](TEST_REPORT.md), [VIVA_NOTES.md](VIVA_NOTES.md)
+- **Screenshots:** [SCREENSHOTS/](SCREENSHOTS/) (`01-bookstore-frontend.png` through `08-grafana-dashboard-with-5xx.png`)
+
