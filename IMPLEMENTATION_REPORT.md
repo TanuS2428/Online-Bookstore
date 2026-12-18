@@ -31,11 +31,25 @@ All tasks for **Q1 (Containerization and Kubernetes Deployment)** and **Q2 (Moni
 - **Student GitHub Fork (for PR):** https://github.com/TanuS2428/SSED-ESE-Set-A
 - **GitHub Pull Request:** https://github.com/atindeRR/SSED-ESE-Set-A/pull/244
 - **Upstream Instructor Repository:** https://github.com/atindeRR/SSED-ESE-Set-A
-- **Temporary Local Port-Forward URLs (Minikube):**
-  - Bookstore Frontend UI: `http://127.0.0.1:18080/` (`kubectl port-forward -n bookstore svc/frontend 18080:80`)
-  - Backend Health / APIs / Metrics (via Frontend proxy or `svc/backend` `3000:3000`): `http://127.0.0.1:18080/health`, `http://127.0.0.1:18080/api/books`, `http://127.0.0.1:18080/api/orders`, `http://127.0.0.1:18080/metrics`
-  - Prometheus UI / Targets / Graph: `http://127.0.0.1:19090`, `http://127.0.0.1:19090/targets`, `http://127.0.0.1:19090/graph` (`kubectl port-forward -n monitoring svc/prometheus 19090:9090`)
-  - Grafana / Dashboard / Alerting: `http://127.0.0.1:13030`, `http://127.0.0.1:13030/d/online-bookstore-monitoring/online-bookstore-monitoring`, `http://127.0.0.1:13030/alerting/list` (`kubectl port-forward -n monitoring svc/grafana 13030:3000`)
+- **Public Verified HTTPS URLs (Cloudflare Quick Tunnels via `cloudflared --protocol http2`):**
+  - *Security Note:* Only `svc/frontend` (`80`), `svc/prometheus` (`9090`), and `svc/grafana` (`3000`) are tunneled. PostgreSQL (`5432`), Kubernetes Secrets, ConfigMaps, and internal ClusterIP services remain cluster-internal only.
+  - *Tunnel Dependency:* These `*.trycloudflare.com` URLs are temporary account-less tunnels that stay active only while Minikube, `kubectl port-forward`, and `cloudflared` remain running on the host machine.
+  - | Service Name | Full Clickable URL | HTTP Status | Scope | Tunnel / Command Required |
+    |---|---|---|---|---|
+    | Bookstore Frontend UI | https://luck-circumstances-privacy-guam.trycloudflare.com/ | `HTTP 200 OK` | Public | `kubectl port-forward -n bookstore svc/frontend 18080:80` + `cloudflared tunnel --protocol http2 --url http://127.0.0.1:18080` |
+    | Backend Health | https://luck-circumstances-privacy-guam.trycloudflare.com/health | `HTTP 200 OK` (`{"status":"ok"}`) | Public (Nginx proxy) | Same frontend port-forward + tunnel |
+    | Books API (`GET`/`POST`) | https://luck-circumstances-privacy-guam.trycloudflare.com/api/books | `HTTP 200 OK` | Public (Nginx proxy) | Same frontend port-forward + tunnel |
+    | Orders API (`POST`) | https://luck-circumstances-privacy-guam.trycloudflare.com/api/orders | `POST` -> `HTTP 201 Created` (`GET` -> `404`, `POST`-only endpoint) | Public (Nginx proxy) | Same frontend port-forward + tunnel |
+    | Backend Metrics | https://luck-circumstances-privacy-guam.trycloudflare.com/metrics | `HTTP 200 OK` | Public (Nginx proxy) | Same frontend port-forward + tunnel |
+    | Prometheus UI | https://pond-licensing-although-valves.trycloudflare.com/ | `HTTP 200 OK` | Public | `kubectl port-forward -n monitoring svc/prometheus 19090:9090` + `cloudflared tunnel --protocol http2 --url http://127.0.0.1:19090` |
+    | Prometheus Targets | https://pond-licensing-although-valves.trycloudflare.com/targets | `HTTP 200 OK` (4/4 targets `UP`) | Public | Same Prometheus port-forward + tunnel |
+    | Grafana Home | https://critics-group-possession-maintains.trycloudflare.com/ | `HTTP 200 OK` | Public | `kubectl port-forward -n monitoring svc/grafana 13030:3000` + `cloudflared tunnel --protocol http2 --url http://127.0.0.1:13030` |
+    | Grafana Dashboard (`Online Bookstore Monitoring`) | https://critics-group-possession-maintains.trycloudflare.com/d/online-bookstore-monitoring/online-bookstore-monitoring | `HTTP 200 OK` (5 panels) | Public | Same Grafana port-forward + tunnel |
+    | Grafana Alerting | https://critics-group-possession-maintains.trycloudflare.com/alerting/list | `HTTP 200 OK` | Public | Same Grafana port-forward + tunnel |
+- **Local-Only Port-Forward URLs (Minikube):**
+  - Bookstore Frontend / Health / APIs / Metrics (`HTTP 200` / `POST 201`): `http://127.0.0.1:18080/`, `http://127.0.0.1:18080/health`, `http://127.0.0.1:18080/api/books`, `http://127.0.0.1:18080/api/orders`, `http://127.0.0.1:18080/metrics` (`kubectl port-forward -n bookstore svc/frontend 18080:80`; NodePort `30830`)
+  - Prometheus UI / Targets (`HTTP 200`): `http://127.0.0.1:19090/`, `http://127.0.0.1:19090/targets` (`kubectl port-forward -n monitoring svc/prometheus 19090:9090`; NodePort `30090`)
+  - Grafana / Dashboard / Alerting (`HTTP 200`): `http://127.0.0.1:13030/`, `http://127.0.0.1:13030/d/online-bookstore-monitoring/online-bookstore-monitoring`, `http://127.0.0.1:13030/alerting/list` (`kubectl port-forward -n monitoring svc/grafana 13030:3000`; NodePort `30300`)
 
 #### Part B: Kubernetes Manifests (`k8s/`)
 | Manifest | Resource | Configuration |

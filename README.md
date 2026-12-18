@@ -276,22 +276,34 @@ powershell -ExecutionPolicy Bypass -File ./scripts/simulate-5xx.ps1 -BaseUrl "ht
 
 ## Service Endpoints & Access URLs
 
-> **Note:** On a local Minikube cluster (Windows Docker Desktop driver), services are reached locally via `kubectl port-forward` or Minikube NodePort (`minikube service ... --url`). The `127.0.0.1` URLs below are temporary local port-forward endpoints, not public internet URLs.
+> **Public & Local Exposure:** Live public HTTPS URLs are exposed via Cloudflare Quick Tunnels (`cloudflared tunnel --protocol http2`) backed by `kubectl port-forward` to the local Minikube cluster (`frontend:80` / NodePort `30830`, `prometheus:9090` / NodePort `30090`, `grafana:3000` / NodePort `30300`). PostgreSQL (`postgres:5432`), Kubernetes Secrets, ConfigMaps, and internal ClusterIP services (`backend`, `kube-state-metrics`) are **not** exposed publicly; backend endpoints are served safely through the Frontend Nginx reverse proxy (`/health`, `/api/`, `/metrics`).
+> **Temporary Tunnel Dependency:** The `*.trycloudflare.com` URLs remain active only while Minikube, `kubectl port-forward`, and `cloudflared` stay running on the host machine; restarting `cloudflared` generates new quick-tunnel URLs.
 
-| Service / Endpoint | Namespace | Kubernetes Service / Port | Exact Access Command | Local Port-Forward URL | Cluster-Internal / NodePort |
-|---|---|---|---|---|---|
-| **Bookstore Frontend UI** | `bookstore` | `svc/frontend` (`80:30830`) | `kubectl port-forward -n bookstore svc/frontend 18080:80` | `http://127.0.0.1:18080/` | NodePort `30830` / Ingress `bookstore-ingress` |
-| **Backend Health** | `bookstore` | `svc/backend` (`3000`) / Frontend proxy | `kubectl port-forward -n bookstore svc/backend 3000:3000` (or via `18080`) | `http://127.0.0.1:18080/health` or `http://127.0.0.1:3000/health` | `http://backend.bookstore.svc.cluster.local:3000/health` |
-| **Books API (`GET`/`POST`)** | `bookstore` | `svc/backend` (`3000`) / Frontend proxy | Same as above | `http://127.0.0.1:18080/api/books` or `http://127.0.0.1:3000/api/books` | `http://backend.bookstore.svc.cluster.local:3000/api/books` |
-| **Orders API (`POST`)** | `bookstore` | `svc/backend` (`3000`) / Frontend proxy | Same as above | `http://127.0.0.1:18080/api/orders` or `http://127.0.0.1:3000/api/orders` | `http://backend.bookstore.svc.cluster.local:3000/api/orders` |
-| **Backend Metrics** | `bookstore` | `svc/backend` (`3000`) / Frontend proxy | Same as above | `http://127.0.0.1:18080/metrics` or `http://127.0.0.1:3000/metrics` | `http://backend.bookstore.svc.cluster.local:3000/metrics` |
-| **PostgreSQL Database** | `bookstore` | `svc/postgres` (`5432`) | Internal ClusterIP only | N/A (internal only) | `postgres.bookstore.svc.cluster.local:5432` |
-| **Prometheus UI** | `monitoring` | `svc/prometheus` (`9090:30090`) | `kubectl port-forward -n monitoring svc/prometheus 19090:9090` | `http://127.0.0.1:19090` | NodePort `30090` |
-| **Prometheus Targets** | `monitoring` | `svc/prometheus` (`9090:30090`) | Same as above | `http://127.0.0.1:19090/targets` | NodePort `30090` |
-| **Prometheus Graph** | `monitoring` | `svc/prometheus` (`9090:30090`) | Same as above | `http://127.0.0.1:19090/graph` | NodePort `30090` |
-| **Grafana Home** | `monitoring` | `svc/grafana` (`3000:30300`) | `kubectl port-forward -n monitoring svc/grafana 13030:3000` | `http://127.0.0.1:13030` | NodePort `30300` |
-| **Grafana Dashboard** (`Online Bookstore Monitoring`) | `monitoring` | `svc/grafana` (`3000:30300`) | Same as above | `http://127.0.0.1:13030/d/online-bookstore-monitoring/online-bookstore-monitoring` | NodePort `30300` |
-| **Grafana Alerting Rules** | `monitoring` | `svc/grafana` (`3000:30300`) | Same as above | `http://127.0.0.1:13030/alerting/list` | NodePort `30300` |
+### Verified Live Public & Local URLs
+
+| Service Name | Full Clickable URL | HTTP Response / Status | Scope | Command / Tunnel Required |
+|---|---|---|---|---|
+| **Bookstore Frontend UI** | https://luck-circumstances-privacy-guam.trycloudflare.com/ | `HTTP 200 OK` (React SPA loads seeded books & order UI) | Public (`trycloudflare.com`) | `kubectl port-forward -n bookstore svc/frontend 18080:80` + `cloudflared tunnel --protocol http2 --url http://127.0.0.1:18080` |
+| **Backend Health Endpoint** | https://luck-circumstances-privacy-guam.trycloudflare.com/health | `HTTP 200 OK` (`{"status":"ok"}`) | Public (via Frontend Nginx proxy) | Same frontend port-forward + Cloudflare tunnel |
+| **Books API (`GET`/`POST`)** | https://luck-circumstances-privacy-guam.trycloudflare.com/api/books | `HTTP 200 OK` (returns JSON array of 2 PostgreSQL books) | Public (via Frontend Nginx proxy) | Same frontend port-forward + Cloudflare tunnel |
+| **Orders API (`POST`)** | https://luck-circumstances-privacy-guam.trycloudflare.com/api/orders | `POST` -> `HTTP 201 Created` (`{"message":"Demo order accepted","bookIds":[1],"orderId":"ORD-..."}`; `GET` returns `404` as endpoint is `POST`-only) | Public (via Frontend Nginx proxy) | Same frontend port-forward + Cloudflare tunnel |
+| **Backend Metrics Endpoint** | https://luck-circumstances-privacy-guam.trycloudflare.com/metrics | `HTTP 200 OK` (`prom-client` & `http_requests_total` metrics) | Public (via Frontend Nginx proxy) | Same frontend port-forward + Cloudflare tunnel |
+| **Prometheus UI** | https://pond-licensing-although-valves.trycloudflare.com/ | `HTTP 200 OK` | Public (`trycloudflare.com`) | `kubectl port-forward -n monitoring svc/prometheus 19090:9090` + `cloudflared tunnel --protocol http2 --url http://127.0.0.1:19090` |
+| **Prometheus Targets** | https://pond-licensing-although-valves.trycloudflare.com/targets | `HTTP 200 OK` (all 4 targets `UP`: `bookstore-backend`, `kube-state-metrics`, `kubernetes-cadvisor`, `prometheus`) | Public (`trycloudflare.com`) | Same Prometheus port-forward + Cloudflare tunnel |
+| **Grafana Home** | https://critics-group-possession-maintains.trycloudflare.com/ | `HTTP 200 OK` (anonymous Viewer enabled) | Public (`trycloudflare.com`) | `kubectl port-forward -n monitoring svc/grafana 13030:3000` + `cloudflared tunnel --protocol http2 --url http://127.0.0.1:13030` |
+| **Grafana Dashboard (`Online Bookstore Monitoring`)** | https://critics-group-possession-maintains.trycloudflare.com/d/online-bookstore-monitoring/online-bookstore-monitoring | `HTTP 200 OK` (5 live panels verified) | Public (`trycloudflare.com`) | Same Grafana port-forward + Cloudflare tunnel |
+| **Grafana Alerting Rules** | https://critics-group-possession-maintains.trycloudflare.com/alerting/list | `HTTP 200 OK` (`High HTTP 5xx Error Rate (>5% for 2m)` active/provisioned) | Public (`trycloudflare.com`) | Same Grafana port-forward + Cloudflare tunnel |
+
+### Local-Only Alternatives & Cluster-Internal Services
+
+| Service / Endpoint | Local Port-Forward URL | HTTP Status (Verified) | NodePort / Cluster-Internal | Command Required |
+|---|---|---|---|---|
+| **Bookstore Frontend UI** | `http://127.0.0.1:18080/` | `HTTP 200` | NodePort `30830` / Ingress `bookstore-ingress` | `kubectl port-forward -n bookstore svc/frontend 18080:80` |
+| **Backend Health / Books / Metrics** | `http://127.0.0.1:18080/health`, `/api/books`, `/metrics` | `HTTP 200` | `http://backend.bookstore.svc.cluster.local:3000` | Same frontend port-forward |
+| **Orders API (`POST`)** | `http://127.0.0.1:18080/api/orders` | `POST` -> `HTTP 201` | `http://backend.bookstore.svc.cluster.local:3000/api/orders` | Same frontend port-forward |
+| **Prometheus Home & Targets** | `http://127.0.0.1:19090/`, `http://127.0.0.1:19090/targets` | `HTTP 200` | NodePort `30090` | `kubectl port-forward -n monitoring svc/prometheus 19090:9090` |
+| **Grafana Dashboard & Alerting** | `http://127.0.0.1:13030/d/online-bookstore-monitoring/online-bookstore-monitoring`, `/alerting/list` | `HTTP 200` | NodePort `30300` | `kubectl port-forward -n monitoring svc/grafana 13030:3000` |
+| **PostgreSQL Database** | Not exposed (ClusterIP only) | Internal only | `postgres.bookstore.svc.cluster.local:5432` | Cluster-internal only (not exposed externally) |
 
 ## PromQL Queries Verified
 
