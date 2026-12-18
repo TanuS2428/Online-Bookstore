@@ -220,7 +220,9 @@ Best of Luck
 
 ## Repository & Registry Links
 
+- **Student Name / Roll Number:** Tanu Singh (`202401100300262`)
 - **Student GitHub Repository:** https://github.com/TanuS2428/Online-Bookstore
+- **Student GitHub Fork (for PR):** https://github.com/TanuS2428/SSED-ESE-Set-A
 - **Original Instructor Repository:** https://github.com/atindeRR/SSED-ESE-Set-A
 - **Docker Hub — Backend Image:** https://hub.docker.com/r/tanusingh13/bookstore-backend (`tanusingh13/bookstore-backend:1.0.0`, `tanusingh13/bookstore-backend:latest`)
 - **Docker Hub — Frontend Image:** https://hub.docker.com/r/tanusingh13/bookstore-frontend (`tanusingh13/bookstore-frontend:1.0.0`, `tanusingh13/bookstore-frontend:latest`)

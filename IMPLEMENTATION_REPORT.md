@@ -26,7 +26,9 @@ All tasks for **Q1 (Containerization and Kubernetes Deployment)** and **Q2 (Moni
 - Frontend: `tanusingh13/bookstore-frontend:1.0.0` (and `:latest`) — `73.8 MB` — https://hub.docker.com/r/tanusingh13/bookstore-frontend (`sha256:6ba09a208834eb525001d605af44219af24a44f54dbe2136f84857515d9863c1`)
 
 **Submission Links & Verified Endpoints:**
+- **Student Name / Roll Number:** Tanu Singh (`202401100300262`)
 - **Student GitHub Repository:** https://github.com/TanuS2428/Online-Bookstore
+- **Student GitHub Fork (for PR):** https://github.com/TanuS2428/SSED-ESE-Set-A
 - **Upstream Instructor Repository:** https://github.com/atindeRR/SSED-ESE-Set-A
 - **Temporary Local Port-Forward URLs (Minikube):**
   - Bookstore Frontend UI: `http://127.0.0.1:18080/` (`kubectl port-forward -n bookstore svc/frontend 18080:80`)
